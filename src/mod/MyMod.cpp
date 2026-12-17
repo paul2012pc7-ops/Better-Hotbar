@@ -8,17 +8,17 @@
 namespace clange_me {
 
 namespace {
-// Platzhalter-Signatur für ItemInHandRenderer::tick / Slot-Wechsel-Cooldown (libminecraftpe.so arm64)
-// Sobald die 26.71-Signatur aus BedrockTools vorliegt, hier eintragen:
+// Signatur für ItemInHandRenderer::tick / Slot-Wechsel-Cooldown in libminecraftpe.so
 constexpr std::string_view kHotbarSwapTickSig = "";
 
-void (*origItemInHandTick)(void* self) = nullptr;
+using ItemInHandTickFn = void (*)(void*);
+ItemInHandTickFn origItemInHandTick = nullptr;
+pl::memory::HookHandle gHotbarHook;
 
 void hookItemInHandTick(void* self) {
     if (origItemInHandTick) {
         origItemInHandTick(self);
     }
-    // Setzt den Wechsel-Fortschritt (mHeight / mOldHeight) direkt auf 1.0f (kein Swap-Delay)
     if (self) {
         *reinterpret_cast<float*>(reinterpret_cast<uintptr_t>(self) + 0x10) = 1.0f;
         *reinterpret_cast<float*>(reinterpret_cast<uintptr_t>(self) + 0x14) = 1.0f;
@@ -48,13 +48,17 @@ bool ClangeMeMod::enable() {
     self.getLogger().info("Better-Hotbar aktiviert!");
 
     if (!kHotbarSwapTickSig.empty()) {
-        if (auto addr = pl::memory::Signature::resolve(kHotbarSwapTickSig); addr != 0) {
-            pl::hook::install(
+        uintptr_t addr = pl::memory::resolveSignature(kHotbarSwapTickSig, "libminecraftpe.so");
+        if (addr != 0) {
+            gHotbarHook = pl::memory::HookHandle(
                 reinterpret_cast<void*>(addr),
                 reinterpret_cast<void*>(&hookItemInHandTick),
-                reinterpret_cast<void**>(&origItemInHandTick)
+                reinterpret_cast<void**>(&origItemInHandTick),
+                pl::memory::HookPriority::Normal
             );
-            self.getLogger().info("Hotbar-Delay Hook erfolgreich installiert!");
+            if (gHotbarHook.installed()) {
+                self.getLogger().info("Hotbar-Delay Hook erfolgreich installiert!");
+            }
         } else {
             self.getLogger().warn("Signatur fuer diese Minecraft-Version nicht gefunden.");
         }
@@ -63,6 +67,7 @@ bool ClangeMeMod::enable() {
 }
 
 bool ClangeMeMod::disable() {
+    gHotbarHook.reset();
     getSelf().getLogger().info("Better-Hotbar deaktiviert.");
     return true;
 }
@@ -72,4 +77,5 @@ bool ClangeMeMod::unload() {
 }
 
 } // namespace clange_me
+
 
