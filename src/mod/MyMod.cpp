@@ -47,7 +47,10 @@ bool ClangeMeMod::load() {
 bool ClangeMeMod::enable() {
     auto& self = getSelf();
         if (!kSelectSlotSig.empty()) {
-        uintptr_t addr = pl::memory::resolveSignature(kSelectSlotSig, "
+        uintptr_t addr = pl::memory::resolveSignature(kSelectSlotSig, "libminecraftpe.so");
+
+ 
+
         if (addr != 0) {
             gHotbarHook = pl::memory::HookHandle(
                 reinterpret_cast<void*>(addr),
