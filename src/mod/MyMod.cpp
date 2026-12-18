@@ -8,8 +8,9 @@
 namespace clange_me {
 
 namespace {
-// Signatur für ItemInHandRenderer::tick / Slot-Wechsel-Cooldown in libminecraftpe.so
-constexpr std::string_view kHotbarSwapTickSig = "";
+constexpr std::string_view kSelectSlotSig =
+    "? ? ? A9 ? ? ? A9 ? ? ? A9 FD 03 00 91 F3 03 00 AA ? ? ? 91 F5 03 02 2A F6 03 01 AA";
+
 
 using ItemInHandTickFn = void (*)(void*);
 ItemInHandTickFn origItemInHandTick = nullptr;
@@ -45,10 +46,8 @@ bool ClangeMeMod::load() {
 
 bool ClangeMeMod::enable() {
     auto& self = getSelf();
-    self.getLogger().info("Better-Hotbar aktiviert!");
-
-    if (!kHotbarSwapTickSig.empty()) {
-        uintptr_t addr = pl::memory::resolveSignature(kHotbarSwapTickSig, "libminecraftpe.so");
+        if (!kSelectSlotSig.empty()) {
+        uintptr_t addr = pl::memory::resolveSignature(kSelectSlotSig, "
         if (addr != 0) {
             gHotbarHook = pl::memory::HookHandle(
                 reinterpret_cast<void*>(addr),
